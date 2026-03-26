@@ -6,36 +6,32 @@ import {
     uncompleteRecipe,
 } from '../services/recipes.js';
 
-// ─── FALLBACKS ────────────────────────────────────────────────────────────────
-
 const FALLBACK_RECIPES = [
     {
         id: 'fallback_1',
-        title: 'Gelatina Detox Roxa',
-        description: 'Hibisco, colágeno e segredo vital.',
+        title: 'Gelatina detox morada',
+        description: 'Hibisco, colageno y una combinacion ligera para tu rutina.',
         week: 1,
         time: '5 min',
-        difficulty: 'Muito Fácil',
-        calories: 'Baixíssimas',
+        difficulty: 'Muy facil',
+        calories: 'Muy bajas',
         image_url: 'https://images.unsplash.com/photo-1549405609-b427cd504ec8?auto=format&fit=crop&q=80&w=400',
         is_premium: false,
         ingredients: [
-            '1 sachê de chá de hibisco',
-            '1 colher (sopa) de colágeno hidrolisado sem sabor',
-            '200ml de água fervente',
-            'Gotas de adoçante stevia (opcional)',
+            '1 sobre de te de hibisco',
+            '1 cucharada de colageno hidrolizado sin sabor',
+            '200 ml de agua caliente',
+            'Gotas de endulzante stevia (opcional)',
         ],
         steps: [
-            'Prepare o chá de hibisco em 200ml de água fervente abafando por 5 minutos.',
-            'Ainda quente, adicione o colágeno e mexa até dissolver completamente.',
-            'Despeje em um recipiente de vidro temperado.',
-            'Leve à geladeira por cerca de 3 a 4 horas até ficar firme.',
-            'Sirva gelado, garantindo absorção máxima dos nutrientes vitais!',
+            'Prepara el te de hibisco con 200 ml de agua caliente y dejalo reposar durante 5 minutos.',
+            'Mientras aun este caliente, agrega el colageno y mezcla hasta disolverlo por completo.',
+            'Vierte la mezcla en un recipiente de vidrio resistente.',
+            'Llevala al refrigerador por 3 a 4 horas hasta que tome consistencia.',
+            'Sirvela bien fria para disfrutarla mejor.',
         ],
     },
 ];
-
-// ─── RENDER PRINCIPAL ─────────────────────────────────────────────────────────
 
 export function renderRecipes() {
     const container = document.createElement('div');
@@ -44,14 +40,12 @@ export function renderRecipes() {
     container.innerHTML = _buildSkeleton();
 
     _loadAndRender(container).catch(err => {
-        console.error('[Recipes] Erro ao carregar:', err);
+        console.error('[Recipes] Error al cargar:', err);
         _renderList(container, FALLBACK_RECIPES, []);
     });
 
     return container;
 }
-
-// ─── CARREGAMENTO ASSÍNCRONO ──────────────────────────────────────────────────
 
 async function _loadAndRender(container) {
     const userId = State.user?.id;
@@ -65,22 +59,19 @@ async function _loadAndRender(container) {
     _renderList(container, resolvedRecipes, completedIds);
 }
 
-// ─── LISTA DE RECEITAS ────────────────────────────────────────────────────────
-
 function _renderList(container, recipes, completedIds) {
     const unlockedWeeks = State.profile?.current_week || 1;
 
-    // Receitas marcadas como bloqueadas se a semana for maior que a atual do usuário
     const enriched = recipes.map(r => ({
         ...r,
         locked: r.week > unlockedWeeks,
-        done  : completedIds.includes(r.id),
+        done: completedIds.includes(r.id),
     }));
 
     container.innerHTML = `
         <header class="mb-4">
-            <h2 class="text-gradient" style="font-size:26px;font-weight:800;margin-bottom:2px;">Receitas</h2>
-            <p style="color:var(--color-text-muted);font-size:14px;">Preparações oficiais do método Ozempic.</p>
+            <h2 class="text-gradient" style="font-size:26px;font-weight:800;margin-bottom:2px;">Recetas</h2>
+            <p style="color:var(--color-text-muted);font-size:14px;">Preparaciones oficiales del metodo Ozempic.</p>
         </header>
 
         <div class="d-flex flex-column gap-3 recipe-list-wrap">
@@ -88,7 +79,6 @@ function _renderList(container, recipes, completedIds) {
         </div>
     `;
 
-    // Bind de cliques
     container.querySelectorAll('.recipe-card').forEach(card => {
         card.addEventListener('click', () => {
             if (card.dataset.locked === 'true') return;
@@ -106,10 +96,10 @@ function _buildRecipeCard(r) {
          style="padding:0;overflow:hidden;position:relative;cursor:${r.locked ? 'not-allowed' : 'pointer'};transition:transform 0.2s,box-shadow 0.2s;">
         <div style="height:160px;position:relative;background:linear-gradient(to top,rgba(0,0,0,0.95),transparent),url('${r.image_url || ''}') center/cover;">
             ${r.locked
-                ? `<span style="position:absolute;top:12px;right:12px;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);border:1px solid var(--color-border);color:white;padding:6px 14px;border-radius:100px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:6px;"><i class="ph-lock-key"></i> ${r.week}ª Semana</span>`
+                ? `<span style="position:absolute;top:12px;right:12px;background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);border:1px solid var(--color-border);color:white;padding:6px 14px;border-radius:100px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:6px;"><i class="ph-lock-key"></i> Semana ${r.week}</span>`
                 : r.done
-                    ? `<span style="position:absolute;top:12px;right:12px;background:rgba(140,48,245,0.3);backdrop-filter:blur(8px);border:1px solid rgba(140,48,245,0.4);color:white;padding:6px 14px;border-radius:100px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:6px;"><i class="ph-check-circle"></i> Concluída</span>`
-                    : `<span style="position:absolute;top:12px;right:12px;background:var(--gradient-brand);color:white;padding:6px 14px;border-radius:100px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:6px;"><i class="ph-check-circle"></i> Disponível</span>`
+                    ? `<span style="position:absolute;top:12px;right:12px;background:rgba(140,48,245,0.3);backdrop-filter:blur(8px);border:1px solid rgba(140,48,245,0.4);color:white;padding:6px 14px;border-radius:100px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:6px;"><i class="ph-check-circle"></i> Completada</span>`
+                    : `<span style="position:absolute;top:12px;right:12px;background:var(--gradient-brand);color:white;padding:6px 14px;border-radius:100px;font-size:11px;font-weight:700;display:flex;align-items:center;gap:6px;"><i class="ph-check-circle"></i> Disponible</span>`
             }
         </div>
         <div style="padding:16px;opacity:${r.locked ? '0.6' : '1'};">
@@ -128,8 +118,6 @@ function _buildRecipeCard(r) {
         </div>
     </div>`;
 }
-
-// ─── HELPER: YOUTUBE EMBED ────────────────────────────────────────────────────
 
 function _toYouTubeEmbed(url) {
     if (!url) return null;
@@ -150,33 +138,28 @@ function _toYouTubeEmbed(url) {
     }
 }
 
-// ─── MODAL DE DETALHE ─────────────────────────────────────────────────────────
-
 function _openRecipeModal(recipe, allRecipes, completedIds) {
-    const isDone   = completedIds.includes(recipe.id);
-    const userId   = State.user?.id;
+    const isDone = completedIds.includes(recipe.id);
+    const userId = State.user?.id;
     const embedUrl = _toYouTubeEmbed(recipe.video_url);
-
 
     const modal = document.createElement('div');
     modal.style.cssText = 'position:fixed;inset:0;background:#0d0d0d;z-index:9999;overflow-y:auto;display:flex;flex-direction:column;animation:slideUp 0.3s ease forwards;';
 
     modal.innerHTML = `
-        <!-- Header Sticky -->
         <div style="padding:16px 20px;border-bottom:1px solid var(--color-border);display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:rgba(18,18,18,0.8);backdrop-filter:blur(10px);z-index:10;">
             <div style="display:flex;align-items:center;gap:12px;">
                 <button id="btn-close-modal" style="background:transparent;border:none;color:white;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:4px;">
                     <i class="ph-caret-left" style="font-size:24px;"></i>
                 </button>
                 <div>
-                    <p style="font-size:11px;color:var(--color-primary-light);font-weight:700;text-transform:uppercase;margin:0;">Visualizar Receita</p>
+                    <p style="font-size:11px;color:var(--color-primary-light);font-weight:700;text-transform:uppercase;margin:0;">Ver receta</p>
                     <h2 style="font-size:18px;font-weight:700;margin:0;">Semana ${recipe.week}</h2>
                 </div>
             </div>
         </div>
 
         <div style="padding:20px;flex:1;">
-            <!-- Mídia: prioridade vídeo YT > imagem > nada (sem bloco vazio) -->
             ${embedUrl ? `
             <div style="width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;margin-bottom:24px;box-shadow:0 10px 30px rgba(0,0,0,0.5);border:1px solid var(--color-border);">
                 <iframe
@@ -188,21 +171,18 @@ function _openRecipeModal(recipe, allRecipes, completedIds) {
                 ></iframe>
             </div>` : recipe.image_url ? `
             <div style="width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;margin-bottom:24px;box-shadow:0 10px 30px rgba(0,0,0,0.5);border:1px solid var(--color-border);background:#111;">
-                <img src="${recipe.image_url}" alt="Foto da receita" style="width:100%;height:100%;object-fit:cover;" />
+                <img src="${recipe.image_url}" alt="Foto de la receta" style="width:100%;height:100%;object-fit:cover;" />
             </div>` : ``}
 
-            <!-- Título e Descrição -->
             <h1 style="font-size:26px;font-weight:800;margin-bottom:8px;line-height:1.2;">${recipe.title}</h1>
             <p style="color:var(--color-text-secondary);font-size:15px;margin-bottom:20px;">${recipe.description}</p>
 
-            <!-- Stats -->
             <div class="d-flex gap-3 mb-4" style="flex-wrap:wrap;">
-                ${_buildStat('ph-clock', 'Tempo', recipe.time)}
-                ${_buildStat('ph-cooking-pot', 'Dificuldade', recipe.difficulty)}
-                ${_buildStat('ph-fire', 'Calorias', recipe.calories || 'Baixas')}
+                ${_buildStat('ph-clock', 'Tiempo', recipe.time)}
+                ${_buildStat('ph-cooking-pot', 'Dificultad', recipe.difficulty)}
+                ${_buildStat('ph-fire', 'Calorias', recipe.calories || 'Bajas')}
             </div>
 
-            <!-- Ingredientes -->
             <div class="mb-5">
                 <h3 class="mb-3 d-flex align-center gap-2" style="font-size:18px;font-weight:700;">
                     <i class="ph-shopping-cart text-gradient" style="font-size:22px;"></i> Ingredientes
@@ -216,10 +196,9 @@ function _openRecipeModal(recipe, allRecipes, completedIds) {
                 </ul>
             </div>
 
-            <!-- Modo de Preparo -->
             <div class="mb-5">
                 <h3 class="mb-3 d-flex align-center gap-2" style="font-size:18px;font-weight:700;">
-                    <i class="ph-list-numbers text-gradient" style="font-size:22px;"></i> Modo de Preparo
+                    <i class="ph-list-numbers text-gradient" style="font-size:22px;"></i> Preparacion
                 </h3>
                 <div style="display:flex;flex-direction:column;gap:16px;position:relative;padding-left:14px;border-left:2px solid rgba(140,48,245,0.2);margin-left:10px;">
                     ${(recipe.steps || []).map((stp, idx) => `
@@ -232,14 +211,13 @@ function _openRecipeModal(recipe, allRecipes, completedIds) {
                 </div>
             </div>
 
-            <!-- Botão Concluir -->
             <button id="btn-complete-recipe"
                 style="width:100%;font-size:16px;font-weight:600;padding:16px;border-radius:14px;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;
                        background:${isDone ? 'rgba(255,255,255,0.06)' : 'var(--gradient-brand)'};
                        color:${isDone ? 'var(--color-text-muted)' : 'white'};
                        box-shadow:${isDone ? 'none' : 'var(--shadow-glow)'};">
-                <i class="${isDone ? 'ph-check-circle' : 'ph-check-circle'}" style="font-size:22px;"></i>
-                ${isDone ? 'Receita Já Concluída' : 'Receita Concluída'}
+                <i class="ph-check-circle" style="font-size:22px;"></i>
+                ${isDone ? 'Receta ya completada' : 'Marcar como completada'}
             </button>
             <div style="height:20px;"></div>
         </div>
@@ -248,13 +226,11 @@ function _openRecipeModal(recipe, allRecipes, completedIds) {
     _ensureSlideStyle();
     document.body.appendChild(modal);
 
-    // Fechar
     modal.querySelector('#btn-close-modal').addEventListener('click', () => {
         modal.style.animation = 'slideUp 0.2s ease reverse forwards';
         setTimeout(() => modal.remove(), 200);
     });
 
-    // Concluir / Desconcluir receita
     const btnComplete = modal.querySelector('#btn-complete-recipe');
     if (userId && !recipe.id.startsWith('fallback_')) {
         btnComplete.addEventListener('click', async () => {
@@ -268,14 +244,12 @@ function _openRecipeModal(recipe, allRecipes, completedIds) {
                 modal.remove();
                 window.dispatchEvent(new HashChangeEvent('hashchange'));
             } catch (err) {
-                console.error('[Recipes] Erro ao atualizar progresso:', err);
+                console.error('[Recipes] Error al actualizar el progreso:', err);
                 btnComplete.disabled = false;
             }
         });
     }
 }
-
-// ─── HELPERS ──────────────────────────────────────────────────────────────────
 
 function _buildStat(icon, label, value) {
     return `
@@ -291,7 +265,7 @@ function _buildSkeleton() {
     <div style="animation:pulse 1.5s ease infinite;">
         <div style="height:36px;border-radius:8px;background:rgba(255,255,255,0.05);margin-bottom:8px;width:50%;"></div>
         <div style="height:16px;border-radius:6px;background:rgba(255,255,255,0.04);margin-bottom:24px;width:70%;"></div>
-        ${[1,2].map(() => `<div style="height:200px;border-radius:16px;background:rgba(255,255,255,0.04);margin-bottom:16px;"></div>`).join('')}
+        ${[1, 2].map(() => `<div style="height:200px;border-radius:16px;background:rgba(255,255,255,0.04);margin-bottom:16px;"></div>`).join('')}
     </div>
     <style>
         @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }

@@ -14,8 +14,6 @@ import {
     deleteComment,
 } from '../services/community.js';
 
-// ─── UTILITÁRIOS ──────────────────────────────────────────────────────────────
-
 function escapeHtml(text = '') {
     return text
         .replace(/&/g, '&amp;')
@@ -26,234 +24,184 @@ function escapeHtml(text = '') {
 }
 
 function formatDate(isoString) {
-    const d = new Date(isoString);
-    const now = new Date();
-    const diffMs = now - d;
-    const diffMin = Math.floor(diffMs / 60000);
-    if (diffMin < 1) return 'agora';
-    if (diffMin < 60) return `${diffMin}min atrás`;
-    const diffH = Math.floor(diffMin / 60);
-    if (diffH < 24) return `${diffH}h atrás`;
-    return d.toLocaleDateString('pt-BR');
+    const date = new Date(isoString);
+    const diffMin = Math.floor((Date.now() - date.getTime()) / 60000);
+    if (diffMin < 1) return 'ahora';
+    if (diffMin < 60) return `hace ${diffMin} min`;
+    const diffHours = Math.floor(diffMin / 60);
+    if (diffHours < 24) return `hace ${diffHours} h`;
+    return date.toLocaleDateString('es-419');
 }
 
 function getInitial(name) {
     return (name || 'A').charAt(0).toUpperCase();
 }
 
-function renderAvatar(profile, fallbackName, sizePx, fontSizePx) {
-    const url = profile?.avatar_url;
-    if (url) {
-        return `<img src="${url}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" alt="User avatar" />`;
+function renderAvatar(profile, fallbackName) {
+    if (profile?.avatar_url) {
+        return `<img src="${profile.avatar_url}" alt="Avatar del usuario" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
     }
-    const initial = getInitial(profile?.full_name || fallbackName);
-    // Preserva o alinhamento centralizado do css "avatar-circle" usando apenas as inicais.
-    return initial;
+    return getInitial(profile?.full_name || fallbackName);
 }
 
-// ─── COMPONENTE PRINCIPAL ─────────────────────────────────────────────────────
+function editedTag(isEdited) {
+    return isEdited ? '&nbsp;&nbsp;<span style="font-size:10px;color:var(--color-text-muted);">(Editado)</span>' : '';
+}
 
 export function renderCommunity() {
     const el = document.createElement('div');
+    const userName = State.profile?.full_name || State.user?.email?.split('@')[0] || 'Tu';
+    const userAvatar = renderAvatar(State.profile, userName);
+
     el.className = 'community-container';
-
-    const userName = State.profile?.full_name || State.user?.email?.split('@')[0] || 'Você';
-    const userAvatarHtml = renderAvatar(State.profile, userName, 40, 16);
-
     el.innerHTML = `
-        <!-- Header -->
         <header class="community-header mb-4">
-            <h2 class="text-gradient" style="font-size:22px;font-weight:700;margin-bottom:2px;">Comunidade</h2>
-            <p style="color:var(--color-text-muted);font-size:13px;">Compartilhe sua jornada ✨</p>
+            <h2 class="text-gradient" style="font-size:22px;font-weight:700;margin-bottom:2px;">Comunidad</h2>
+            <p style="color:var(--color-text-muted);font-size:13px;">Comparte tu proceso</p>
         </header>
 
-        <!-- Card: Criar Post -->
         <div class="glass-card create-post-card mb-4">
-            <!-- Avatar + Textarea -->
             <div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:12px;">
-                <div class="avatar-circle" style="width:40px;height:40px;flex-shrink:0;font-size:16px;">
-                    ${userAvatarHtml}
-                </div>
-                <textarea
-                    id="post-input"
-                    rows="3"
-                    placeholder="No que está pensando? Compartilhe sua jornada..."
-                    style="flex:1;background:rgba(255,255,255,0.05);border:1px solid var(--color-border);border-radius:12px;padding:12px;color:white;font-size:14px;font-family:inherit;resize:none;outline:none;line-height:1.5;transition:border-color 0.2s;"
-                ></textarea>
+                <div class="avatar-circle" style="width:40px;height:40px;font-size:16px;flex-shrink:0;">${userAvatar}</div>
+                <textarea id="post-input" rows="3" placeholder="Que estas pensando? Comparte tu proceso..."
+                    style="flex:1;background:rgba(255,255,255,0.05);border:1px solid var(--color-border);border-radius:12px;padding:12px;color:white;font-size:14px;font-family:inherit;resize:none;outline:none;line-height:1.5;"></textarea>
             </div>
 
-            <!-- Preview de imagem -->
             <div id="image-preview-wrap" style="display:none;position:relative;margin-bottom:12px;border-radius:12px;overflow:hidden;">
-                <img id="image-preview" src="" alt="preview"
-                    style="width:100%;max-height:220px;object-fit:cover;border-radius:12px;display:block;" />
-                <button id="remove-image-btn"
-                    style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,0.6);border:none;color:white;border-radius:50%;width:28px;height:28px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;">
-                    ×
-                </button>
+                <img id="image-preview" alt="Vista previa" style="width:100%;max-height:220px;object-fit:cover;display:block;" />
+                <button id="remove-image-btn" style="position:absolute;top:8px;right:8px;width:28px;height:28px;border:none;border-radius:50%;background:rgba(0,0,0,0.6);color:white;cursor:pointer;">x</button>
             </div>
 
-            <!-- Barra de ações do post -->
             <div style="display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--color-border);padding-top:12px;">
-                <div style="display:flex;gap:8px;">
-                    <!-- Botão de imagem -->
-                    <label id="image-btn" for="post-image-input"
-                        style="display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;cursor:pointer;border:1px solid var(--color-border);font-size:13px;color:var(--color-text-secondary);transition:all 0.2s;background:transparent;">
-                        <i class="ph-image" style="font-size:18px;"></i>
-                        <span>Foto</span>
-                    </label>
-                    <input id="post-image-input" type="file" accept="image/*" style="display:none;" />
-                </div>
-
-                <button id="post-btn" class="btn btn-primary"
-                    style="padding:8px 24px;font-size:14px;border-radius:10px;width:auto;min-width:100px;">
-                    Postar
-                </button>
+                <label id="image-btn" for="post-image-input" style="display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;cursor:pointer;border:1px solid var(--color-border);font-size:13px;color:var(--color-text-secondary);">
+                    <i class="ph-image" style="font-size:18px;"></i>
+                    <span>Foto</span>
+                </label>
+                <input id="post-image-input" type="file" accept="image/*" style="display:none;" />
+                <button id="post-btn" class="btn btn-primary" style="padding:8px 24px;font-size:14px;border-radius:10px;width:auto;min-width:100px;">Publicar</button>
             </div>
 
-            <!-- Barra de progresso do upload -->
             <div id="upload-progress" style="display:none;margin-top:10px;">
                 <div style="height:3px;background:var(--color-border);border-radius:4px;overflow:hidden;">
-                    <div id="upload-bar" style="height:100%;width:0%;background:var(--gradient-brand);transition:width 0.3s;border-radius:4px;"></div>
+                    <div id="upload-bar" style="height:100%;width:0%;background:var(--gradient-brand);transition:width 0.3s;"></div>
                 </div>
                 <p id="upload-status" style="font-size:11px;color:var(--color-text-muted);margin-top:4px;text-align:center;"></p>
             </div>
 
-            <!-- Erro -->
             <p id="post-error" style="color:var(--color-error);font-size:12px;margin-top:8px;min-height:16px;text-align:center;"></p>
         </div>
 
-        </div>
-
-        <!-- Filtros (Abas) -->
         <div class="community-filters mb-3" style="display:flex;gap:12px;border-bottom:1px solid var(--color-border);padding-bottom:12px;">
-            <button id="filter-all" class="filter-btn active" style="background:transparent;border:none;color:white;font-size:14px;font-weight:600;padding:6px 12px;cursor:pointer;position:relative;transition:all 0.2s;">Comunidade</button>
-            <button id="filter-saved" class="filter-btn" style="background:transparent;border:none;color:var(--color-text-muted);font-size:14px;font-weight:600;padding:6px 12px;cursor:pointer;position:relative;transition:all 0.2s;">Salvos</button>
+            <button id="filter-all" class="filter-btn active" style="background:transparent;border:none;color:white;font-size:14px;font-weight:600;padding:6px 12px;cursor:pointer;">Comunidad</button>
+            <button id="filter-saved" class="filter-btn" style="background:transparent;border:none;color:var(--color-text-muted);font-size:14px;font-weight:600;padding:6px 12px;cursor:pointer;">Guardados</button>
         </div>
 
-        <!-- Feed de Posts -->
         <div id="feed" style="display:flex;flex-direction:column;gap:16px;">
             <div class="loader-wrapper"><div class="loader"></div></div>
         </div>
     `;
 
-    // ─── Refs ──────────────────────────────────────────────────────────────────
-    const feed         = el.querySelector('#feed');
-    const postBtn      = el.querySelector('#post-btn');
-    const postInput    = el.querySelector('#post-input');
-    const postError    = el.querySelector('#post-error');
-    const imageInput   = el.querySelector('#post-image-input');
-    const imagePreview = el.querySelector('#image-preview');
-    const previewWrap  = el.querySelector('#image-preview-wrap');
-    const removeImgBtn = el.querySelector('#remove-image-btn');
-    const uploadProgress = el.querySelector('#upload-progress');
-    const uploadBar    = el.querySelector('#upload-bar');
-    const uploadStatus = el.querySelector('#upload-status');
+    const refs = {
+        feed: el.querySelector('#feed'),
+        postBtn: el.querySelector('#post-btn'),
+        postInput: el.querySelector('#post-input'),
+        postError: el.querySelector('#post-error'),
+        imageInput: el.querySelector('#post-image-input'),
+        imagePreview: el.querySelector('#image-preview'),
+        previewWrap: el.querySelector('#image-preview-wrap'),
+        removeImgBtn: el.querySelector('#remove-image-btn'),
+        uploadProgress: el.querySelector('#upload-progress'),
+        uploadBar: el.querySelector('#upload-bar'),
+        uploadStatus: el.querySelector('#upload-status'),
+        filterAllBtn: el.querySelector('#filter-all'),
+        filterSavedBtn: el.querySelector('#filter-saved'),
+        imageBtn: el.querySelector('#image-btn'),
+    };
 
-    let selectedFile    = null;
-    let currentFilter   = 'all'; // 'all' | 'saved'
+    let selectedFile = null;
+    let currentFilter = 'all';
 
-    const filterAllBtn  = el.querySelector('#filter-all');
-    const filterSavedBtn= el.querySelector('#filter-saved');
-
-    // Mudar abas visualmente e recarregar feed
-    function setFilter(filterType) {
-        if (currentFilter === filterType) return;
-        currentFilter = filterType;
-
-        if (filterType === 'all') {
-            filterAllBtn.style.color = 'white';
-            filterAllBtn.classList.add('active');
-            filterSavedBtn.style.color = 'var(--color-text-muted)';
-            filterSavedBtn.classList.remove('active');
-        } else {
-            filterSavedBtn.style.color = 'white';
-            filterSavedBtn.classList.add('active');
-            filterAllBtn.style.color = 'var(--color-text-muted)';
-            filterAllBtn.classList.remove('active');
-        }
-
-        loadFeed();
-    }
-
-    filterAllBtn.addEventListener('click', () => setFilter('all'));
-    filterSavedBtn.addEventListener('click', () => setFilter('saved'));
-
-    // ─── Focus style no textarea ───────────────────────────────────────────────
-    postInput.addEventListener('focus', () => {
-        postInput.style.borderColor = 'var(--color-primary)';
-    });
-    postInput.addEventListener('blur', () => {
-        postInput.style.borderColor = 'var(--color-border)';
-    });
-
-    // ─── Helpers de erro de imagem ─────────────────────────────────────────────
     const imageErrorEl = document.createElement('p');
     imageErrorEl.style.cssText = 'color:var(--color-error);font-size:12px;margin-top:6px;min-height:16px;display:none;';
-    el.querySelector('.create-post-card').querySelector('#upload-progress').after(imageErrorEl);
+    refs.uploadProgress.after(imageErrorEl);
 
-    function showImageError(msg) {
+    const clearImageError = () => {
+        imageErrorEl.textContent = '';
+        imageErrorEl.style.display = 'none';
+        refs.imageBtn.style.borderColor = 'var(--color-border)';
+        refs.imageBtn.style.color = 'var(--color-text-secondary)';
+    };
+
+    const showImageError = (msg) => {
         imageErrorEl.textContent = msg;
         imageErrorEl.style.display = 'block';
-        // Shake animation no label do botão
-        const lbl = el.querySelector('#image-btn');
-        lbl.style.borderColor = 'var(--color-error)';
-        lbl.style.color       = 'var(--color-error)';
-    }
+        refs.imageBtn.style.borderColor = 'var(--color-error)';
+        refs.imageBtn.style.color = 'var(--color-error)';
+    };
 
-    function clearImageError() {
-        imageErrorEl.textContent  = '';
-        imageErrorEl.style.display = 'none';
-        const lbl = el.querySelector('#image-btn');
-        lbl.style.borderColor = 'var(--color-border)';
-        lbl.style.color       = 'var(--color-text-secondary)';
-    }
+    const resetComposer = () => {
+        refs.postInput.value = '';
+        refs.imageInput.value = '';
+        refs.imagePreview.removeAttribute('src');
+        refs.previewWrap.style.display = 'none';
+        selectedFile = null;
+        clearImageError();
+    };
 
-    // ─── Preview de imagem ─────────────────────────────────────────────────────
-    imageInput.addEventListener('change', () => {
-        const file = imageInput.files[0];
+    const setFilter = (filterType) => {
+        if (currentFilter === filterType) return;
+        currentFilter = filterType;
+        refs.filterAllBtn.style.color = filterType === 'all' ? 'white' : 'var(--color-text-muted)';
+        refs.filterSavedBtn.style.color = filterType === 'saved' ? 'white' : 'var(--color-text-muted)';
+        refs.filterAllBtn.classList.toggle('active', filterType === 'all');
+        refs.filterSavedBtn.classList.toggle('active', filterType === 'saved');
+        loadFeed();
+    };
+
+    refs.filterAllBtn.addEventListener('click', () => setFilter('all'));
+    refs.filterSavedBtn.addEventListener('click', () => setFilter('saved'));
+
+    refs.postInput.addEventListener('focus', () => {
+        refs.postInput.style.borderColor = 'var(--color-primary)';
+    });
+    refs.postInput.addEventListener('blur', () => {
+        refs.postInput.style.borderColor = 'var(--color-border)';
+    });
+
+    refs.imageInput.addEventListener('change', () => {
+        const file = refs.imageInput.files[0];
         if (!file) return;
 
-        // Validação imediata antes de qualquer coisa
         try {
             validateImageFile(file);
         } catch (err) {
+            refs.imageInput.value = '';
+            selectedFile = null;
+            refs.imagePreview.removeAttribute('src');
+            refs.previewWrap.style.display = 'none';
             showImageError(err.message);
-            // Limpa seleção inválida
-            imageInput.value = '';
-            selectedFile     = null;
-            imagePreview.src = '';
-            previewWrap.style.display = 'none';
             return;
         }
 
         clearImageError();
         selectedFile = file;
-
         const reader = new FileReader();
         reader.onload = (e) => {
-            imagePreview.src = e.target.result;
-            previewWrap.style.display = 'block';
+            refs.imagePreview.src = e.target.result;
+            refs.previewWrap.style.display = 'block';
         };
         reader.readAsDataURL(file);
     });
 
-    removeImgBtn.addEventListener('click', () => {
-        selectedFile = null;
-        imageInput.value = '';
-        imagePreview.src = '';
-        previewWrap.style.display = 'none';
-        clearImageError();
-    });
+    refs.removeImgBtn.addEventListener('click', resetComposer);
 
-    // ─── Criar Post ────────────────────────────────────────────────────────────
-    postBtn.addEventListener('click', async () => {
-        const content = postInput.value.trim();
+    refs.postBtn.addEventListener('click', async () => {
+        const content = refs.postInput.value.trim();
         if (!content && !selectedFile) {
-            postError.textContent = 'Escreva algo ou adicione uma foto antes de postar.';
+            refs.postError.textContent = 'Escribe algo o agrega una foto antes de publicar.';
             return;
         }
 
-        // Re-valida o arquivo (por segurança)
         if (selectedFile) {
             try {
                 validateImageFile(selectedFile);
@@ -263,91 +211,68 @@ export function renderCommunity() {
             }
         }
 
-        postBtn.disabled = true;
-        postBtn.innerHTML = '<div class="loader" style="width:16px;height:16px;border-width:2px;margin:auto;"></div>';
-        postError.textContent = '';
+        refs.postBtn.disabled = true;
+        refs.postBtn.innerHTML = '<div class="loader" style="width:16px;height:16px;border-width:2px;margin:auto;"></div>';
+        refs.postError.textContent = '';
         clearImageError();
 
         try {
             let imageUrl = null;
-
-            // ── PASSO 1: Upload da imagem (sempre antes de criar o post) ──────
             if (selectedFile) {
-                uploadProgress.style.display = 'block';
-                uploadStatus.textContent     = 'Enviando imagem...';
-                uploadBar.style.width        = '30%';
-
+                refs.uploadProgress.style.display = 'block';
+                refs.uploadStatus.textContent = 'Subiendo imagen...';
+                refs.uploadBar.style.width = '30%';
                 imageUrl = await uploadPostImage(State.user.id, selectedFile);
-
-                uploadBar.style.width    = '80%';
-                uploadStatus.textContent = 'Imagem salva ✓';
-
-                // Pausa visual para o usuário ver o feedback
-                await new Promise(r => setTimeout(r, 400));
+                refs.uploadBar.style.width = '80%';
+                refs.uploadStatus.textContent = 'Imagen guardada';
+                await new Promise(resolve => setTimeout(resolve, 400));
             }
 
-            // ── PASSO 2: Cria o post com a URL da imagem já salva ─────────────
-            uploadBar.style.width    = '100%';
-            uploadStatus.textContent = 'Publicando...';
-
+            refs.uploadBar.style.width = '100%';
+            refs.uploadStatus.textContent = 'Publicando...';
             await createPost(State.user.id, content || ' ', imageUrl);
-
-            // ── Reset do formulário ───────────────────────────────────────────
-            postInput.value = '';
-            selectedFile    = null;
-            imageInput.value = '';
-            imagePreview.src = '';
-            previewWrap.style.display = 'none';
-
+            resetComposer();
             await loadFeed();
         } catch (err) {
-            console.error('[createPost]', err);
-            // Mensagem amigável para erros de imagem
-            const msg = err.message || 'Tente novamente.';
+            const msg = err.message || 'Intentalo de nuevo.';
             if (selectedFile && (msg.includes('MB') || msg.includes('formato') || msg.includes('Formato'))) {
                 showImageError(msg);
             } else {
-                postError.textContent = 'Erro ao publicar: ' + msg;
+                refs.postError.textContent = `Error al publicar: ${msg}`;
             }
         } finally {
-            postBtn.disabled     = false;
-            postBtn.textContent  = 'Postar';
-            uploadProgress.style.display = 'none';
-            uploadBar.style.width        = '0%';
-            uploadStatus.textContent     = '';
+            refs.postBtn.disabled = false;
+            refs.postBtn.textContent = 'Publicar';
+            refs.uploadProgress.style.display = 'none';
+            refs.uploadBar.style.width = '0%';
+            refs.uploadStatus.textContent = '';
         }
     });
 
-    // ─── Carregar Feed ─────────────────────────────────────────────────────────
     async function loadFeed() {
-        feed.innerHTML = '<div class="loader-wrapper"><div class="loader"></div></div>';
+        refs.feed.innerHTML = '<div class="loader-wrapper"><div class="loader"></div></div>';
         try {
             let posts = await getPosts();
-            
-            // Aplica o filtro de salvos em memória
             if (currentFilter === 'saved' && State.user?.id) {
-                posts = posts.filter(p => p.saves?.some(s => s.user_id === State.user.id));
+                posts = posts.filter(post => post.saves?.some(save => save.user_id === State.user.id));
             }
 
-            feed.innerHTML = '';
-
-            if (posts.length === 0) {
-                const emptyMsg = currentFilter === 'saved' 
-                    ? 'Você ainda não salvou nenhum post.' 
-                    : 'Nenhum post ainda. Seja o primeiro a compartilhar! ✨';
-
-                feed.innerHTML = `
+            if (!posts.length) {
+                refs.feed.innerHTML = `
                     <div style="text-align:center;padding:60px 20px;">
                         <i class="${currentFilter === 'saved' ? 'ph-bookmark-simple' : 'ph-chat-circle-dots'}" style="font-size:48px;color:var(--color-text-muted);display:block;margin-bottom:12px;"></i>
-                        <p style="color:var(--color-text-muted);font-size:15px;">${emptyMsg}</p>
+                        <p style="color:var(--color-text-muted);font-size:15px;">${currentFilter === 'saved'
+                            ? 'Todavia no guardaste ninguna publicacion.'
+                            : 'Todavia no hay publicaciones. Se la primera persona en compartir.'}</p>
                     </div>`;
                 return;
             }
 
-            posts.forEach(post => feed.appendChild(buildPostCard(post)));
+            refs.feed.innerHTML = '';
+            posts.forEach(post => refs.feed.appendChild(buildPostCard(post)));
         } catch (err) {
             console.error('[loadFeed]', err);
-            feed.innerHTML = `<p style="text-align:center;color:var(--color-error);padding:24px;">Erro ao carregar posts.</p>`;
+            refs.feed.innerHTML = '<p style="text-align:center;color:var(--color-error);padding:24px;">Error al cargar las publicaciones.</p>';
         }
     }
 
@@ -355,477 +280,377 @@ export function renderCommunity() {
     return el;
 }
 
-// ─── CARD DE POST ─────────────────────────────────────────────────────────────
-
 function buildPostCard(post) {
-    const userId       = State.user?.id;
+    const userId = State.user?.id;
     const authorProfile = post.profiles || {};
-    const authorName   = authorProfile.full_name || 'Anônimo';
-    const avatarHtml   = renderAvatar(authorProfile, authorName, 38, 14);
-    const date         = formatDate(post.created_at);
-    const likesCount   = post.likes?.length ?? 0;
-    const commentsCount = post.comments?.length ?? 0;
-    const userLiked    = post.likes?.some(l => l.user_id === userId) ?? false;
-    const userSaved    = post.saves?.some(s => s.user_id === userId) ?? false;
-    const isOwner      = userId && post.user_id === userId;
-    const isEdited     = post.is_edited ? '&nbsp;&nbsp;<span style="font-size:10px;color:var(--color-text-muted);">(Editado)</span>' : '';
+    const authorName = authorProfile.full_name || 'Anonimo';
+    const userLiked = post.likes?.some(like => like.user_id === userId) ?? false;
+    const userSaved = post.saves?.some(save => save.user_id === userId) ?? false;
+    const isOwner = userId && post.user_id === userId;
 
     const card = document.createElement('div');
     card.className = 'glass-card post-card';
     card.style.cssText = 'padding:20px;border-radius:16px;';
     card.dataset.postId = post.id;
-
     card.innerHTML = `
-        <!-- Autor e Opções -->
         <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px;">
             <div style="display:flex;align-items:center;gap:12px;">
-                <div class="avatar-circle" style="width:38px;height:38px;font-size:14px;flex-shrink:0;">${avatarHtml}</div>
+                <div class="avatar-circle" style="width:38px;height:38px;font-size:14px;flex-shrink:0;">${renderAvatar(authorProfile, authorName)}</div>
                 <div>
-                    <h4 style="font-size:14px;font-weight:600;margin:0;line-height:1;">${escapeHtml(authorName)}</h4>
-                    <span style="font-size:11px;color:var(--color-text-muted);">${date}${isEdited}</span>
+                    <h4 style="font-size:14px;font-weight:600;margin:0;">${escapeHtml(authorName)}</h4>
+                    <span style="font-size:11px;color:var(--color-text-muted);">${formatDate(post.created_at)}${editedTag(post.is_edited)}</span>
                 </div>
             </div>
-            
             ${isOwner ? `
-            <div class="post-options-wrapper" style="position:relative;">
-                <button class="btn-post-options" style="background:transparent;border:none;color:var(--color-text-muted);padding:4px;cursor:pointer;display:flex;align-items:center;justify-content:center;border-radius:50%;">
-                    <i class="ph-dots-three-vertical" style="font-size:20px;"></i>
-                </button>
-                <div class="post-options-menu glass-card" style="display:none;position:absolute;top:100%;right:0;padding:4px;min-width:110px;z-index:10;border-radius:8px;">
-                    <button class="btn-edit-post" style="width:100%;text-align:left;background:transparent;border:none;color:white;padding:8px 12px;font-size:13px;cursor:pointer;border-radius:4px;display:flex;gap:6px;align-items:center;">
-                        <i class="ph-pencil-simple"></i> Editar
+                <div class="post-options-wrapper" style="position:relative;">
+                    <button class="btn-post-options" style="background:transparent;border:none;color:var(--color-text-muted);padding:4px;cursor:pointer;">
+                        <i class="ph-dots-three-vertical" style="font-size:20px;"></i>
                     </button>
-                    <button class="btn-delete-post" style="width:100%;text-align:left;background:transparent;border:none;color:var(--color-error);padding:8px 12px;font-size:13px;cursor:pointer;border-radius:4px;display:flex;gap:6px;align-items:center;">
-                        <i class="ph-trash"></i> Excluir
-                    </button>
-                </div>
-            </div>
-            ` : ''}
+                    <div class="post-options-menu glass-card" style="display:none;position:absolute;top:100%;right:0;padding:4px;min-width:110px;z-index:10;border-radius:8px;">
+                        <button class="btn-edit-post" style="width:100%;text-align:left;background:transparent;border:none;color:white;padding:8px 12px;font-size:13px;cursor:pointer;">Editar</button>
+                        <button class="btn-delete-post" style="width:100%;text-align:left;background:transparent;border:none;color:var(--color-error);padding:8px 12px;font-size:13px;cursor:pointer;">Eliminar</button>
+                    </div>
+                </div>` : ''}
         </div>
 
-        <!-- Conteúdo -->
         <div class="post-content-wrap">
             ${post.content && post.content.trim() !== ' '
                 ? `<p class="post-content" style="font-size:14px;line-height:1.7;margin-bottom:${post.image_url ? '14px' : '16px'};color:rgba(255,255,255,0.9);">${escapeHtml(post.content)}</p>`
                 : ''}
         </div>
 
-        <!-- Tela de Edição Oculta -->
         <div class="post-edit-wrap" style="display:none;margin-bottom:16px;">
             <textarea class="edit-post-input" rows="3" style="width:100%;background:rgba(255,255,255,0.05);border:1px solid var(--color-border);border-radius:12px;padding:12px;color:white;font-size:14px;font-family:inherit;resize:none;outline:none;line-height:1.5;margin-bottom:8px;">${escapeHtml(post.content || '')}</textarea>
             <div style="display:flex;justify-content:flex-end;gap:8px;">
                 <button class="btn-cancel-edit btn-outline" style="padding:4px 12px;border-radius:6px;font-size:12px;width:auto;">Cancelar</button>
-                <button class="btn-save-edit btn-primary" style="padding:4px 12px;border-radius:6px;font-size:12px;width:auto;">Salvar</button>
+                <button class="btn-save-edit btn-primary" style="padding:4px 12px;border-radius:6px;font-size:12px;width:auto;">Guardar</button>
             </div>
         </div>
 
-        <!-- Imagem -->
-        ${post.image_url
-            ? `<div style="margin-bottom:16px;border-radius:12px;overflow:hidden;">
-                   <img src="${escapeHtml(post.image_url)}" alt="Imagem do post"
-                        style="width:100%;max-height:300px;object-fit:cover;display:block;border-radius:12px;"
-                        loading="lazy" />
-               </div>`
-            : ''}
+        ${post.image_url ? `<div style="margin-bottom:16px;border-radius:12px;overflow:hidden;"><img src="${escapeHtml(post.image_url)}" alt="Foto de la publicacion" style="width:100%;max-height:300px;object-fit:cover;display:block;" loading="lazy" /></div>` : ''}
 
-        <!-- Ações -->
         <div style="display:flex;align-items:center;gap:4px;border-top:1px solid var(--color-border);padding-top:12px;">
-            <!-- Like -->
-            <button class="post-action-btn btn-like" data-liked="${userLiked}"
-                style="display:flex;align-items:center;gap:5px;padding:7px 12px;border-radius:8px;border:none;background:transparent;cursor:pointer;font-size:13px;color:${userLiked ? 'var(--color-primary-light)' : 'var(--color-text-secondary)'};transition:all 0.2s;">
+            <button class="post-action-btn btn-like" data-liked="${userLiked}" style="display:flex;align-items:center;gap:5px;padding:7px 12px;border-radius:8px;border:none;background:transparent;cursor:pointer;font-size:13px;color:${userLiked ? 'var(--color-primary-light)' : 'var(--color-text-secondary)'};">
                 <i class="${userLiked ? 'ph-heart-fill' : 'ph-heart'}" style="font-size:18px;"></i>
-                <span class="like-count">${likesCount}</span>
+                <span class="like-count">${post.likes?.length ?? 0}</span>
             </button>
-
-            <!-- Comentários -->
-            <button class="post-action-btn btn-comment"
-                style="display:flex;align-items:center;gap:5px;padding:7px 12px;border-radius:8px;border:none;background:transparent;cursor:pointer;font-size:13px;color:var(--color-text-secondary);transition:all 0.2s;">
+            <button class="post-action-btn btn-comment" style="display:flex;align-items:center;gap:5px;padding:7px 12px;border-radius:8px;border:none;background:transparent;cursor:pointer;font-size:13px;color:var(--color-text-secondary);">
                 <i class="ph-chat-circle" style="font-size:18px;"></i>
-                <span class="comment-count">${commentsCount}</span>
+                <span class="comment-count">${post.comments?.length ?? 0}</span>
             </button>
-
-            <!-- Save (alinhado à direita) -->
-            <button class="post-action-btn btn-save" data-saved="${userSaved}"
-                style="display:flex;align-items:center;gap:5px;padding:7px 12px;border-radius:8px;border:none;background:transparent;cursor:pointer;font-size:13px;color:${userSaved ? 'var(--color-primary-light)' : 'var(--color-text-secondary)'};transition:all 0.2s;margin-left:auto;">
+            <button class="post-action-btn btn-save" data-saved="${userSaved}" style="display:flex;align-items:center;gap:5px;padding:7px 12px;border-radius:8px;border:none;background:transparent;cursor:pointer;font-size:13px;color:${userSaved ? 'var(--color-primary-light)' : 'var(--color-text-secondary)'};margin-left:auto;">
                 <i class="${userSaved ? 'ph-bookmark-fill' : 'ph-bookmark-simple'}" style="font-size:18px;"></i>
             </button>
         </div>
 
-        <!-- Seção de comentários (colapsada) -->
         <div class="comments-section" style="display:none;margin-top:14px;border-top:1px solid var(--color-border);padding-top:14px;">
             <div class="comments-list" style="display:flex;flex-direction:column;gap:10px;margin-bottom:12px;"></div>
             <div style="display:flex;gap:8px;align-items:center;">
-                <div class="avatar-circle" style="width:28px;height:28px;font-size:11px;flex-shrink:0;">
-                    ${getInitial(State.profile?.full_name || State.user?.email || 'V')}
-                </div>
+                <div class="avatar-circle" style="width:28px;height:28px;font-size:11px;flex-shrink:0;">${getInitial(State.profile?.full_name || State.user?.email || 'T')}</div>
                 <div style="flex:1;display:flex;gap:6px;">
-                    <input type="text" class="comment-input" placeholder="Comentar..."
-                        style="flex:1;background:rgba(255,255,255,0.06);border:1px solid var(--color-border);border-radius:8px;padding:8px 12px;color:white;font-size:13px;font-family:inherit;outline:none;" />
-                    <button class="comment-send-btn"
-                        style="padding:8px 14px;border-radius:8px;background:var(--gradient-brand);border:none;color:white;font-size:13px;cursor:pointer;white-space:nowrap;font-family:inherit;">
-                        Enviar
-                    </button>
+                    <input type="text" class="comment-input" placeholder="Escribe un comentario..." style="flex:1;background:rgba(255,255,255,0.06);border:1px solid var(--color-border);border-radius:8px;padding:8px 12px;color:white;font-size:13px;font-family:inherit;outline:none;" />
+                    <button class="comment-send-btn" style="padding:8px 14px;border-radius:8px;background:var(--gradient-brand);border:none;color:white;font-size:13px;cursor:pointer;">Enviar</button>
                 </div>
             </div>
         </div>
     `;
 
-    // ─── Post Owner Actions (Edit/Delete) ──────────────────────────────────────
-    if (isOwner) {
-        const obsBtn       = card.querySelector('.btn-post-options');
-        const obsMenu      = card.querySelector('.post-options-menu');
-        const contentWrap  = card.querySelector('.post-content-wrap');
-        const editWrap     = card.querySelector('.post-edit-wrap');
-        const editInput    = card.querySelector('.edit-post-input');
-        const btnEditPost  = card.querySelector('.btn-edit-post');
-        const btnDeletePost= card.querySelector('.btn-delete-post');
-        const btnCancelEdit= card.querySelector('.btn-cancel-edit');
-        const btnSaveEdit  = card.querySelector('.btn-save-edit');
+    bindPostActions(card, post, isOwner);
+    bindLike(card, post.id, userId);
+    bindSave(card, post.id, userId);
+    bindComments(card, post.id, userId);
+    return card;
+}
 
-        // Toggle menu dropdown
-        obsBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            obsMenu.style.display = obsMenu.style.display === 'none' ? 'block' : 'none';
-        });
+function bindPostActions(card, post, isOwner) {
+    if (!isOwner) return;
 
-        // Hide menu on outside click
-        document.addEventListener('click', () => {
-            if(obsMenu) obsMenu.style.display = 'none';
-        });
+    const menu = card.querySelector('.post-options-menu');
+    const toggleBtn = card.querySelector('.btn-post-options');
+    const contentWrap = card.querySelector('.post-content-wrap');
+    const editWrap = card.querySelector('.post-edit-wrap');
+    const editInput = card.querySelector('.edit-post-input');
+    const saveBtn = card.querySelector('.btn-save-edit');
 
-        // Click Edit
-        btnEditPost.addEventListener('click', () => {
-            obsMenu.style.display = 'none';
-            contentWrap.style.display = 'none';
-            editWrap.style.display = 'block';
-            editInput.focus();
-            // Põe o cursor no fim
-            editInput.selectionStart = editInput.selectionEnd = editInput.value.length;
-        });
+    toggleBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+    });
 
-        // Cancel Edit
-        btnCancelEdit.addEventListener('click', () => {
+    document.addEventListener('click', () => {
+        menu.style.display = 'none';
+    });
+
+    card.querySelector('.btn-edit-post').addEventListener('click', () => {
+        menu.style.display = 'none';
+        contentWrap.style.display = 'none';
+        editWrap.style.display = 'block';
+        editInput.focus();
+        editInput.selectionStart = editInput.selectionEnd = editInput.value.length;
+    });
+
+    card.querySelector('.btn-cancel-edit').addEventListener('click', () => {
+        editWrap.style.display = 'none';
+        contentWrap.style.display = 'block';
+        editInput.value = post.content || '';
+    });
+
+    saveBtn.addEventListener('click', async () => {
+        const nextContent = editInput.value.trim();
+        if (!nextContent) return;
+
+        saveBtn.disabled = true;
+        saveBtn.textContent = '...';
+        try {
+            await updatePost(post.id, nextContent);
+            post.content = nextContent;
+            post.is_edited = true;
+            contentWrap.innerHTML = `<p class="post-content" style="font-size:14px;line-height:1.7;margin-bottom:${post.image_url ? '14px' : '16px'};color:rgba(255,255,255,0.9);">${escapeHtml(nextContent)}</p>`;
+            const timeEl = card.querySelector('.avatar-circle').nextElementSibling.querySelector('span');
+            if (timeEl) timeEl.innerHTML = `${formatDate(post.created_at)}${editedTag(true)}`;
             editWrap.style.display = 'none';
             contentWrap.style.display = 'block';
-            editInput.value = post.content || ''; // Restaura original
-        });
+        } catch (err) {
+            alert('Error al editar: ' + err.message);
+        } finally {
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Guardar';
+        }
+    });
 
-        // Save Edit
-        btnSaveEdit.addEventListener('click', async () => {
-            const novoContent = editInput.value.trim();
-            if(!novoContent) return;
-            
-            btnSaveEdit.disabled = true;
-            btnSaveEdit.textContent = '...';
+    card.querySelector('.btn-delete-post').addEventListener('click', async () => {
+        menu.style.display = 'none';
+        if (!confirm('Quieres eliminar esta publicacion? Esta accion no se puede deshacer.')) return;
+        try {
+            await deletePost(post.id);
+            card.remove();
+        } catch (err) {
+            alert('Error al eliminar: ' + err.message);
+        }
+    });
+}
 
-            try {
-                await updatePost(post.id, novoContent);
-                // Atualiza visualmente simulando reload suave (pode forçar render)
-                post.content = novoContent;
-                post.is_edited = true;
-                
-                contentWrap.innerHTML = `<p class="post-content" style="font-size:14px;line-height:1.7;margin-bottom:${post.image_url ? '14px' : '16px'};color:rgba(255,255,255,0.9);">${escapeHtml(novoContent)}</p>`;
-                
-                if(!contentWrap.parentElement.innerHTML.includes('(Editado)')) {
-                    const timeEl = card.querySelector('.avatar-circle').nextElementSibling.querySelector('span');
-                    if(timeEl) timeEl.innerHTML = `${date}&nbsp;&nbsp;<span style="font-size:10px;color:var(--color-text-muted);">(Editado)</span>`;
-                }
-                
-                editWrap.style.display = 'none';
-                contentWrap.style.display = 'block';
-            } catch(e) {
-                console.error(e);
-                alert('Erro ao editar: ' + e.message);
-            } finally {
-                btnSaveEdit.disabled = false;
-                btnSaveEdit.textContent = 'Salvar';
-            }
-        });
-
-        // Click Delete
-        btnDeletePost.addEventListener('click', async () => {
-            obsMenu.style.display = 'none';
-            if(!confirm('Deseja excluir este post? Essa ação não pode ser desfeita.')) return;
-
-            try {
-                await deletePost(post.id);
-                card.remove(); // Remove o card do DOM instantaneamente
-            } catch(e) {
-                console.error(e);
-                alert('Erro ao excluir: ' + e.message);
-            }
-        });
-    }
-
-    // ─── Like ──────────────────────────────────────────────────────────────────
-    const likeBtn   = card.querySelector('.btn-like');
-    const likeIcon  = likeBtn.querySelector('i');
+function bindLike(card, postId, userId) {
+    const likeBtn = card.querySelector('.btn-like');
+    const likeIcon = likeBtn.querySelector('i');
     const likeCount = likeBtn.querySelector('.like-count');
 
     likeBtn.addEventListener('click', async () => {
         if (!userId) return;
-        const isLiked  = likeBtn.dataset.liked === 'true';
-        const newLiked = !isLiked;
+        const isLiked = likeBtn.dataset.liked === 'true';
+        const nextLiked = !isLiked;
 
-        // Optimistic update
-        likeBtn.dataset.liked     = newLiked;
-        likeIcon.className        = newLiked ? 'ph-heart-fill' : 'ph-heart';
-        likeBtn.style.color       = newLiked ? 'var(--color-primary-light)' : 'var(--color-text-secondary)';
-        likeCount.textContent     = Math.max(0, parseInt(likeCount.textContent) + (newLiked ? 1 : -1));
+        likeBtn.dataset.liked = String(nextLiked);
+        likeIcon.className = nextLiked ? 'ph-heart-fill' : 'ph-heart';
+        likeBtn.style.color = nextLiked ? 'var(--color-primary-light)' : 'var(--color-text-secondary)';
+        likeCount.textContent = Math.max(0, parseInt(likeCount.textContent) + (nextLiked ? 1 : -1));
 
         try {
-            await toggleLike(post.id, userId);
+            await toggleLike(postId, userId);
         } catch (err) {
-            // Reverter em erro
-            likeBtn.dataset.liked = isLiked;
-            likeIcon.className    = isLiked ? 'ph-heart-fill' : 'ph-heart';
-            likeBtn.style.color   = isLiked ? 'var(--color-primary-light)' : 'var(--color-text-secondary)';
+            likeBtn.dataset.liked = String(isLiked);
+            likeIcon.className = isLiked ? 'ph-heart-fill' : 'ph-heart';
+            likeBtn.style.color = isLiked ? 'var(--color-primary-light)' : 'var(--color-text-secondary)';
             likeCount.textContent = Math.max(0, parseInt(likeCount.textContent) + (isLiked ? 1 : -1));
-            console.error('[toggleLike]', err);
         }
     });
+}
 
-    // ─── Save ──────────────────────────────────────────────────────────────────
-    const saveBtn  = card.querySelector('.btn-save');
+function bindSave(card, postId, userId) {
+    const saveBtn = card.querySelector('.btn-save');
     const saveIcon = saveBtn.querySelector('i');
 
     saveBtn.addEventListener('click', async () => {
         if (!userId) return;
-        const isSaved  = saveBtn.dataset.saved === 'true';
-        const newSaved = !isSaved;
+        const isSaved = saveBtn.dataset.saved === 'true';
+        const nextSaved = !isSaved;
 
-        saveBtn.dataset.saved = newSaved;
-        saveIcon.className    = newSaved ? 'ph-bookmark-fill' : 'ph-bookmark-simple';
-        saveBtn.style.color   = newSaved ? 'var(--color-primary-light)' : 'var(--color-text-secondary)';
+        saveBtn.dataset.saved = String(nextSaved);
+        saveIcon.className = nextSaved ? 'ph-bookmark-fill' : 'ph-bookmark-simple';
+        saveBtn.style.color = nextSaved ? 'var(--color-primary-light)' : 'var(--color-text-secondary)';
 
         try {
-            await toggleSave(post.id, userId);
+            await toggleSave(postId, userId);
         } catch (err) {
-            saveBtn.dataset.saved = isSaved;
-            saveIcon.className    = isSaved ? 'ph-bookmark-fill' : 'ph-bookmark-simple';
-            saveBtn.style.color   = isSaved ? 'var(--color-primary-light)' : 'var(--color-text-secondary)';
-            console.error('[toggleSave]', err);
+            saveBtn.dataset.saved = String(isSaved);
+            saveIcon.className = isSaved ? 'ph-bookmark-fill' : 'ph-bookmark-simple';
+            saveBtn.style.color = isSaved ? 'var(--color-primary-light)' : 'var(--color-text-secondary)';
         }
     });
+}
 
-    // ─── Comentários ───────────────────────────────────────────────────────────
-    const commentBtn     = card.querySelector('.btn-comment');
-    const commentSection = card.querySelector('.comments-section');
-    const commentsList   = card.querySelector('.comments-list');
-    const commentInput   = card.querySelector('.comment-input');
-    const commentSend    = card.querySelector('.comment-send-btn');
-    const commentCount   = card.querySelector('.comment-count');
-    let commentsLoaded   = false;
+function renderCommentsList(container, comments) {
+    container.innerHTML = '';
+    if (!comments.length) {
+        container.innerHTML = '<p style="font-size:12px;color:var(--color-text-muted);text-align:center;padding:8px 0;">Todavia no hay comentarios.</p>';
+        return;
+    }
+    comments.forEach(comment => appendCommentItem(container, comment));
+}
+
+function bindComments(card, postId, userId) {
+    const commentBtn = card.querySelector('.btn-comment');
+    const section = card.querySelector('.comments-section');
+    const list = card.querySelector('.comments-list');
+    const input = card.querySelector('.comment-input');
+    const sendBtn = card.querySelector('.comment-send-btn');
+    const count = card.querySelector('.comment-count');
+    let loaded = false;
 
     commentBtn.addEventListener('click', async () => {
-        const isOpen = commentSection.style.display !== 'none';
+        const isOpen = section.style.display !== 'none';
+        section.style.display = isOpen ? 'none' : 'block';
+        if (isOpen || loaded) return;
 
-        if (isOpen) {
-            commentSection.style.display = 'none';
-            return;
-        }
-
-        commentSection.style.display = 'block';
-
-        if (!commentsLoaded) {
-            commentsList.innerHTML = '<div class="loader-wrapper" style="padding:20px 0;"><div class="loader" style="width:20px;height:20px;border-width:2px;"></div></div>';
-            try {
-                const comments = await getComments(post.id);
-                commentsLoaded = true;
-                renderCommentsList(commentsList, comments);
-            } catch (err) {
-                commentsList.innerHTML = '<p style="font-size:12px;color:var(--color-error);">Erro ao carregar comentários.</p>';
-            }
+        list.innerHTML = '<div class="loader-wrapper" style="padding:20px 0;"><div class="loader" style="width:20px;height:20px;border-width:2px;"></div></div>';
+        try {
+            const comments = await getComments(postId);
+            loaded = true;
+            renderCommentsList(list, comments);
+        } catch (err) {
+            list.innerHTML = '<p style="font-size:12px;color:var(--color-error);">Error al cargar los comentarios.</p>';
         }
     });
 
-    // Enviar comentário
-    async function sendComment() {
-        const text = commentInput.value.trim();
+    const sendComment = async () => {
+        const text = input.value.trim();
         if (!text || !userId) return;
 
-        commentSend.disabled    = true;
-        commentSend.textContent = '...';
-
+        sendBtn.disabled = true;
+        sendBtn.textContent = '...';
         try {
-            const newComment = await createComment(post.id, userId, text);
-            commentInput.value = '';
-            commentsLoaded = true;
-
-            // Adiciona na lista
-            appendCommentItem(commentsList, newComment);
-
-            // Incrementa contador
-            commentCount.textContent = parseInt(commentCount.textContent) + 1;
+            const newComment = await createComment(postId, userId, text);
+            input.value = '';
+            loaded = true;
+            appendCommentItem(list, newComment);
+            count.textContent = parseInt(count.textContent) + 1;
         } catch (err) {
             console.error('[createComment]', err);
         } finally {
-            commentSend.disabled    = false;
-            commentSend.textContent = 'Enviar';
+            sendBtn.disabled = false;
+            sendBtn.textContent = 'Enviar';
         }
-    }
+    };
 
-    commentSend.addEventListener('click', sendComment);
-    commentInput.addEventListener('keydown', (e) => {
+    sendBtn.addEventListener('click', sendComment);
+    input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
             sendComment();
         }
     });
-
-    return card;
-}
-
-// ─── RENDERIZAR LISTA DE COMENTÁRIOS ─────────────────────────────────────────
-
-function renderCommentsList(container, comments) {
-    container.innerHTML = '';
-    if (comments.length === 0) {
-        container.innerHTML = '<p style="font-size:12px;color:var(--color-text-muted);text-align:center;padding:8px 0;">Nenhum comentário ainda.</p>';
-        return;
-    }
-    comments.forEach(c => appendCommentItem(container, c));
 }
 
 function appendCommentItem(container, comment) {
+    const userId = State.user?.id;
+    const isOwner = userId && comment.user_id === userId;
     const authorProfile = comment.profiles || {};
-    const authorName = authorProfile.full_name || 'Anônimo';
-    const avatarHtml = renderAvatar(authorProfile, authorName, 28, 11);
-    const date       = formatDate(comment.created_at);
-    
-    // Auth context
-    const userId     = State.user?.id;
-    const isOwner    = userId && comment.user_id === userId;
-    const isEdited   = comment.is_edited ? '&nbsp;&nbsp;<span style="font-size:10px;color:var(--color-text-muted);">(Editado)</span>' : '';
+    const authorName = authorProfile.full_name || 'Anonimo';
 
-    const div = document.createElement('div');
-    div.style.cssText = 'display:flex;gap:8px;align-items:flex-start;';
-    div.innerHTML = `
-        <div class="avatar-circle" style="width:28px;height:28px;font-size:11px;flex-shrink:0;">${avatarHtml}</div>
+    const item = document.createElement('div');
+    item.style.cssText = 'display:flex;gap:8px;align-items:flex-start;';
+    item.innerHTML = `
+        <div class="avatar-circle" style="width:28px;height:28px;font-size:11px;flex-shrink:0;">${renderAvatar(authorProfile, authorName)}</div>
         <div style="flex:1;background:rgba(255,255,255,0.05);border-radius:10px;padding:8px 12px;position:relative;">
             <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:3px;">
                 <div style="display:flex;align-items:baseline;gap:8px;">
                     <span style="font-size:12px;font-weight:600;color:white;">${escapeHtml(authorName)}</span>
-                    <span style="font-size:10px;color:var(--color-text-muted);">${date}${isEdited}</span>
+                    <span class="comment-time" style="font-size:10px;color:var(--color-text-muted);">${formatDate(comment.created_at)}${editedTag(comment.is_edited)}</span>
                 </div>
                 ${isOwner ? `
-                <div class="comment-options-wrapper">
-                    <button class="btn-comment-options" style="background:transparent;border:none;color:var(--color-text-muted);padding:0px 4px;cursor:pointer;">
-                        <i class="ph-dots-three-vertical"></i>
-                    </button>
-                    <div class="comment-options-menu glass-card" style="display:none;position:absolute;top:28px;right:8px;padding:4px;min-width:100px;z-index:20;border-radius:8px;">
-                        <button class="btn-edit-comment" style="width:100%;text-align:left;background:transparent;border:none;color:white;padding:6px 10px;font-size:12px;cursor:pointer;border-radius:4px;display:flex;gap:6px;align-items:center;">
-                            <i class="ph-pencil-simple"></i> Editar
+                    <div class="comment-options-wrapper">
+                        <button class="btn-comment-options" style="background:transparent;border:none;color:var(--color-text-muted);padding:0 4px;cursor:pointer;">
+                            <i class="ph-dots-three-vertical"></i>
                         </button>
-                        <button class="btn-delete-comment" style="width:100%;text-align:left;background:transparent;border:none;color:var(--color-error);padding:6px 10px;font-size:12px;cursor:pointer;border-radius:4px;display:flex;gap:6px;align-items:center;">
-                            <i class="ph-trash"></i> Excluir
-                        </button>
-                    </div>
-                </div>` : ''}
+                        <div class="comment-options-menu glass-card" style="display:none;position:absolute;top:28px;right:8px;padding:4px;min-width:100px;z-index:20;border-radius:8px;">
+                            <button class="btn-edit-comment" style="width:100%;text-align:left;background:transparent;border:none;color:white;padding:6px 10px;font-size:12px;cursor:pointer;">Editar</button>
+                            <button class="btn-delete-comment" style="width:100%;text-align:left;background:transparent;border:none;color:var(--color-error);padding:6px 10px;font-size:12px;cursor:pointer;">Eliminar</button>
+                        </div>
+                    </div>` : ''}
             </div>
-            
+
             <div class="comment-content-wrap">
                 <p style="font-size:13px;color:rgba(255,255,255,0.85);line-height:1.5;margin:0;">${escapeHtml(comment.content)}</p>
             </div>
 
             <div class="comment-edit-wrap" style="display:none;margin-top:8px;">
-                <input type="text" class="edit-comment-input" value="${escapeHtml(comment.content)}"
-                    style="width:100%;background:rgba(255,255,255,0.06);border:1px solid var(--color-border);border-radius:6px;padding:6px 10px;color:white;font-size:13px;font-family:inherit;outline:none;margin-bottom:6px;" />
+                <input type="text" class="edit-comment-input" value="${escapeHtml(comment.content)}" style="width:100%;background:rgba(255,255,255,0.06);border:1px solid var(--color-border);border-radius:6px;padding:6px 10px;color:white;font-size:13px;font-family:inherit;outline:none;margin-bottom:6px;" />
                 <div style="display:flex;justify-content:flex-end;gap:6px;">
-                    <button class="btn-cancel-edit-comment btn-outline" style="padding:4px 10px;border-radius:6px;font-size:11px;width:auto;">Canc.</button>
-                    <button class="btn-save-edit-comment btn-primary" style="padding:4px 10px;border-radius:6px;font-size:11px;width:auto;">Salvar</button>
+                    <button class="btn-cancel-edit-comment btn-outline" style="padding:4px 10px;border-radius:6px;font-size:11px;width:auto;">Cancelar</button>
+                    <button class="btn-save-edit-comment btn-primary" style="padding:4px 10px;border-radius:6px;font-size:11px;width:auto;">Guardar</button>
                 </div>
             </div>
         </div>
     `;
 
     if (isOwner) {
-        const obsBtn = div.querySelector('.btn-comment-options');
-        const obsMenu = div.querySelector('.comment-options-menu');
-        const contentWrap = div.querySelector('.comment-content-wrap');
-        const editWrap = div.querySelector('.comment-edit-wrap');
-        const editInput = div.querySelector('.edit-comment-input');
-        const btnEdit = div.querySelector('.btn-edit-comment');
-        const btnDelete = div.querySelector('.btn-delete-comment');
-        const btnCancel = div.querySelector('.btn-cancel-edit-comment');
-        const btnSave = div.querySelector('.btn-save-edit-comment');
+        const menu = item.querySelector('.comment-options-menu');
+        const editWrap = item.querySelector('.comment-edit-wrap');
+        const contentWrap = item.querySelector('.comment-content-wrap');
+        const editInput = item.querySelector('.edit-comment-input');
+        const saveBtn = item.querySelector('.btn-save-edit-comment');
 
-        obsBtn.addEventListener('click', (e) => {
+        item.querySelector('.btn-comment-options').addEventListener('click', (e) => {
             e.stopPropagation();
-            obsMenu.style.display = obsMenu.style.display === 'none' ? 'block' : 'none';
+            menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
         });
 
         document.addEventListener('click', () => {
-            if(obsMenu) obsMenu.style.display = 'none';
+            menu.style.display = 'none';
         });
 
-        btnEdit.addEventListener('click', () => {
-            obsMenu.style.display = 'none';
+        item.querySelector('.btn-edit-comment').addEventListener('click', () => {
+            menu.style.display = 'none';
             contentWrap.style.display = 'none';
             editWrap.style.display = 'block';
             editInput.focus();
             editInput.selectionStart = editInput.selectionEnd = editInput.value.length;
         });
 
-        btnCancel.addEventListener('click', () => {
+        item.querySelector('.btn-cancel-edit-comment').addEventListener('click', () => {
             editWrap.style.display = 'none';
             contentWrap.style.display = 'block';
             editInput.value = comment.content;
         });
 
-        btnSave.addEventListener('click', async () => {
-            const novoContent = editInput.value.trim();
-            if(!novoContent) return;
-            
-            btnSave.disabled = true;
-            btnSave.textContent = '...';
+        saveBtn.addEventListener('click', async () => {
+            const nextContent = editInput.value.trim();
+            if (!nextContent) return;
 
+            saveBtn.disabled = true;
+            saveBtn.textContent = '...';
             try {
-                await updateComment(comment.id, novoContent);
-                comment.content = novoContent;
+                await updateComment(comment.id, nextContent);
+                comment.content = nextContent;
                 comment.is_edited = true;
-                
-                contentWrap.innerHTML = `<p style="font-size:13px;color:rgba(255,255,255,0.85);line-height:1.5;margin:0;">${escapeHtml(novoContent)}</p>`;
-                
-                if(!contentWrap.parentElement.innerHTML.includes('(Editado)')) {
-                    const timeEl = div.querySelector('.avatar-circle').nextElementSibling.querySelector('span:nth-child(2)');
-                    if(timeEl) timeEl.innerHTML = `${date}&nbsp;&nbsp;<span style="font-size:10px;color:var(--color-text-muted);">(Editado)</span>`;
-                }
-                
+                contentWrap.innerHTML = `<p style="font-size:13px;color:rgba(255,255,255,0.85);line-height:1.5;margin:0;">${escapeHtml(nextContent)}</p>`;
+                item.querySelector('.comment-time').innerHTML = `${formatDate(comment.created_at)}${editedTag(true)}`;
                 editWrap.style.display = 'none';
                 contentWrap.style.display = 'block';
-            } catch(e) {
-                console.error(e);
-                alert('Erro ao editar: ' + e.message);
+            } catch (err) {
+                alert('Error al editar: ' + err.message);
             } finally {
-                btnSave.disabled = false;
-                btnSave.textContent = 'Salvar';
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'Guardar';
             }
         });
 
-        btnDelete.addEventListener('click', async () => {
-            obsMenu.style.display = 'none';
-            if(!confirm('Excluir este comentário?')) return;
-
+        item.querySelector('.btn-delete-comment').addEventListener('click', async () => {
+            menu.style.display = 'none';
+            if (!confirm('Eliminar este comentario?')) return;
             try {
                 await deleteComment(comment.id);
-                // Decrement comment count on UI
-                const postCard = div.closest('.post-card');
-                if (postCard) {
-                    const countEl = postCard.querySelector('.comment-count');
-                    if (countEl) countEl.textContent = Math.max(0, parseInt(countEl.textContent) - 1);
-                }
-                div.remove();
-            } catch(e) {
-                console.error(e);
-                alert('Erro ao excluir: ' + e.message);
+                const postCard = item.closest('.post-card');
+                const countEl = postCard?.querySelector('.comment-count');
+                if (countEl) countEl.textContent = Math.max(0, parseInt(countEl.textContent) - 1);
+                item.remove();
+            } catch (err) {
+                alert('Error al eliminar: ' + err.message);
             }
         });
     }
 
-    // Remove o placeholder se existir
     const placeholder = container.querySelector('p');
-    if (placeholder && placeholder.textContent.includes('Nenhum')) placeholder.remove();
-
-    container.appendChild(div);
+    if (placeholder && placeholder.textContent.includes('Todavia no hay')) placeholder.remove();
+    container.appendChild(item);
 }

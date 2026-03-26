@@ -6,26 +6,24 @@ export function renderProfile() {
     el.className = 'profile-container';
 
     const userId = State.user?.id;
-    let name = State.profile?.full_name || State.user?.email?.split('@')[0] || 'Usuário';
+    let name = State.profile?.full_name || State.user?.email?.split('@')[0] || 'Usuario';
     const email = State.user?.email || '';
     let avatarUrl = State.profile?.avatar_url;
     let initial = name.charAt(0).toUpperCase();
 
-    // Renderiza avatar ou inicial
-    const avatarHtml = avatarUrl 
+    const avatarHtml = avatarUrl
         ? `<img src="${avatarUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`
         : initial;
 
     el.innerHTML = `
         <header class="mb-4 d-flex justify-between align-center">
-            <h2 style="font-size:24px;">Meu Perfil</h2>
+            <h2 style="font-size:24px;">Mi perfil</h2>
             <button id="logout-btn" style="color:var(--color-error); font-size:24px; padding:8px; cursor:pointer; background:transparent; border:none;">
                 <i class="ph-sign-out"></i>
             </button>
         </header>
 
         <div class="glass-card mb-4 text-center">
-            <!-- Avatar Edit -->
             <div style="position:relative;width:80px;height:80px;margin:0 auto 16px;">
                 <div id="profile-avatar-display" style="width:100%;height:100%;border-radius:50%;background:var(--gradient-brand);display:flex;align-items:center;justify-content:center;font-size:32px;font-weight:bold;color:white;box-shadow:0 0 20px rgba(140,48,245,0.4);overflow:hidden;">
                     ${avatarHtml}
@@ -36,45 +34,40 @@ export function renderProfile() {
                 <input type="file" id="avatar-upload" accept="image/jpeg, image/png, image/webp" style="display:none;" />
             </div>
             
-            <!-- Nome Edit -->
             <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:4px;">
                 <h3 id="profile-name-display" style="font-size:20px;font-weight:600;margin:0;">${name}</h3>
                 <button id="btn-edit-name" style="background:transparent;border:none;color:var(--color-text-muted);cursor:pointer;padding:4px;display:flex;align-items:center;transition:color 0.2s;"><i class="ph-pencil-simple" style="font-size:16px;"></i></button>
             </div>
             <p style="color:var(--color-text-muted);font-size:14px;margin-bottom:8px;">${email}</p>
             
-            <!-- Loading and Error -->
-            <div id="profile-loader" style="display:none;font-size:13px;color:var(--color-primary-light);">Atualizando...</div>
+            <div id="profile-loader" style="display:none;font-size:13px;color:var(--color-primary-light);">Actualizando...</div>
             <div id="profile-error" style="display:none;font-size:13px;color:var(--color-error);margin-top:4px;"></div>
         </div>
 
         <div class="glass-card">
             <h4 class="mb-3 d-flex align-center gap-2" style="font-size:16px;border-bottom:1px solid var(--color-border);padding-bottom:12px;">
-                <i class="ph-star text-gradient"></i> Informações do Plano
+                <i class="ph-star text-gradient"></i> Informacion del plan
             </h4>
             <div class="d-flex justify-between align-center mb-3">
-                <span style="color:var(--color-text-secondary);font-size:14px;">Plano Atual</span>
+                <span style="color:var(--color-text-secondary);font-size:14px;">Plan actual</span>
                 <span class="text-gradient" style="font-weight:600;">Gelatina Ozempic PRO</span>
             </div>
             <div class="d-flex justify-between align-center mb-3">
-                <span style="color:var(--color-text-secondary);font-size:14px;">Semanas Liberadas</span>
+                <span style="color:var(--color-text-secondary);font-size:14px;">Semanas desbloqueadas</span>
                 <span style="color:white;font-weight:600;">${State.profile?.current_week || 1} de 5</span>
             </div>
             <div class="d-flex justify-between align-center">
-                <span style="color:var(--color-text-secondary);font-size:14px;">Status</span>
-                <span style="color:var(--color-success);font-weight:600;font-size:13px;background:rgba(0,230,118,0.1);padding:4px 10px;border-radius:100px;">Ativo</span>
+                <span style="color:var(--color-text-secondary);font-size:14px;">Estado</span>
+                <span style="color:var(--color-success);font-weight:600;font-size:13px;background:rgba(0,230,118,0.1);padding:4px 10px;border-radius:100px;">Activo</span>
             </div>
         </div>
     `;
 
-    // Elementos Interativos
-    const btnLogout     = el.querySelector('#logout-btn');
-    const avatarUpload  = el.querySelector('#avatar-upload');
+    const btnLogout = el.querySelector('#logout-btn');
+    const avatarUpload = el.querySelector('#avatar-upload');
     const avatarDisplay = el.querySelector('#profile-avatar-display');
-    const nameDisplay   = el.querySelector('#profile-name-display');
-    const btnEditName   = el.querySelector('#btn-edit-name');
-    const loader        = el.querySelector('#profile-loader');
-    const errorMsg      = el.querySelector('#profile-error');
+    const loader = el.querySelector('#profile-loader');
+    const errorMsg = el.querySelector('#profile-error');
 
     function setLoading(isLoading) {
         loader.style.display = isLoading ? 'block' : 'none';
@@ -91,14 +84,10 @@ export function renderProfile() {
         window.location.hash = '#login';
     });
 
-    // ---------- Edit Name (inline, sem prompt do browser) ----------
-    // Usa event delegation no container para suportar re-renderização do DOM
-    const nameSection = el.querySelector('.glass-card.mb-4');
-
     function activateNameEdit() {
-        if (el.querySelector('#name-input-inline')) return; // já aberto
+        if (el.querySelector('#name-input-inline')) return;
 
-        const nameRow    = el.querySelector('#profile-name-display').closest('div');
+        const nameRow = el.querySelector('#profile-name-display').closest('div');
         const currentName = el.querySelector('#profile-name-display').textContent.trim();
 
         nameRow.innerHTML = `
@@ -122,7 +111,7 @@ export function renderProfile() {
                         font-family:inherit;
                     "
                 />
-                <button id="btn-save-name" title="Salvar" style="background:var(--gradient-brand);border:none;border-radius:8px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:white;flex-shrink:0;">
+                <button id="btn-save-name" title="Guardar" style="background:var(--gradient-brand);border:none;border-radius:8px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:white;flex-shrink:0;">
                     <i class="ph-check-bold" style="font-size:16px;"></i>
                 </button>
                 <button id="btn-cancel-name" title="Cancelar" style="background:rgba(255,255,255,0.06);border:none;border-radius:8px;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--color-text-muted);flex-shrink:0;">
@@ -146,7 +135,10 @@ export function renderProfile() {
 
         async function saveHandler() {
             const newName = el.querySelector('#name-input-inline')?.value.trim();
-            if (!newName || newName === currentName) { restoreRow(currentName); return; }
+            if (!newName || newName === currentName) {
+                restoreRow(currentName);
+                return;
+            }
 
             el.querySelector('#btn-save-name').disabled = true;
             el.querySelector('#name-input-inline').disabled = true;
@@ -159,7 +151,7 @@ export function renderProfile() {
                 if (!State.profile?.avatar_url) avatarDisplay.innerHTML = newName.charAt(0).toUpperCase();
             } catch (err) {
                 console.error(err);
-                showError('Erro ao atualizar nome.');
+                showError('Error al actualizar el nombre.');
                 restoreRow(currentName);
             } finally {
                 setLoading(false);
@@ -167,7 +159,7 @@ export function renderProfile() {
         }
 
         input.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter')  saveHandler();
+            if (e.key === 'Enter') saveHandler();
             if (e.key === 'Escape') restoreRow(currentName);
         });
 
@@ -175,19 +167,16 @@ export function renderProfile() {
         el.querySelector('#btn-cancel-name').addEventListener('click', () => restoreRow(currentName));
     }
 
-    // Delegation: captura cliques no lápis, inclusive após re-render do DOM
     el.addEventListener('click', (e) => {
         if (e.target.closest('#btn-edit-name')) activateNameEdit();
     });
 
-    // Upload Avatar
     avatarUpload.addEventListener('change', async (e) => {
         const file = e.target.files[0];
         if (!file) return;
 
-        // Limita o tamanho (ex 3MB)
         if (file.size > 3 * 1024 * 1024) {
-            return showError('A foto deve ter no máximo 3MB.');
+            return showError('La foto debe pesar como maximo 3 MB.');
         }
 
         try {
@@ -199,10 +188,10 @@ export function renderProfile() {
             avatarDisplay.innerHTML = `<img src="${publicUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" />`;
         } catch (err) {
             console.error(err);
-            showError('Erro ao enviar foto.');
+            showError('Error al subir la foto.');
         } finally {
             setLoading(false);
-            e.target.value = ''; // reseta o input
+            e.target.value = '';
         }
     });
 
